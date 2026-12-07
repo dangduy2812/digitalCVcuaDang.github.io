@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Browser-based embedded / IoT tools: DNS sinkhole lab for ESP32, S-record inspector, Web Serial console, BLE GATT explorer." />
+    <title>Embedded Web Tools</title>
+    <link rel="stylesheet" href="./CV_master_css/font.css" />
+    <link rel="stylesheet" href="./CV_master_css/main.css" />
+    <link rel="stylesheet" href="./CV_master_css/tools.css" />
+    <script>
+      (function () {
+        var t = localStorage.getItem("cv-theme");
+        if (t) document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <a href="index.html" class="brand" id="tools-brand">
+          <span class="brand-icon"><i class="icon-code"></i></span>
+          <span class="brand-text">Duy<span class="brand-dot">.</span>Dang</span>
+        </a>
+        <nav class="nav-links" id="tool-tabs" role="tablist">
+          <a href="#dns" role="tab" data-tool="dns" data-i18n="tab_dns">DNS Sinkhole</a>
+          <a href="#srec" role="tab" data-tool="srec" data-i18n="tab_srec">S-Record</a>
+          <a href="#serial" role="tab" data-tool="serial" data-i18n="tab_serial">Serial</a>
+          <a href="#ble" role="tab" data-tool="ble" data-i18n="tab_ble">BLE GATT</a>
+        </nav>
+        <div class="nav-controls">
+          <a href="#" class="demo-back-link" id="back-to-cv" data-i18n="back_cv">Back to CV</a>
+          <div class="lang-toggle">
+            <button class="lang-btn active" data-lang="en" type="button">EN</button>
+            <button class="lang-btn" data-lang="vi" type="button">VI</button>
+          </div>
+          <button class="btn-icon" id="theme-toggle" type="button" aria-label="Toggle theme">
+            <i class="icon-moon theme-icon" id="theme-icon"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="tools-main">
+      <section class="tools-intro">
+        <p class="hero-eyebrow" data-i18n="tools_eyebrow">Embedded web tools</p>
+        <h1 data-i18n="tools_title">Tools for ESP32, ARM Cortex-M and BLE devices</h1>
+        <p class="section-subtitle" data-i18n="tools_lead">Everything runs in your browser. Nothing is uploaded: files, serial data and Bluetooth traffic stay on this machine.</p>
+      </section>
+
+      <!-- ================= DNS SINKHOLE LAB ================= -->
+      <section class="tool-panel" id="tool-dns" role="tabpanel" hidden>
+        <header class="tool-head">
+          <h2 data-i18n="dns_title">ESP32-S3 DNS Sinkhole Lab</h2>
+          <p data-i18n="dns_lead">An ESP32-S3 can act as the DNS server of a home network: it answers 0.0.0.0 for ad, tracker and malware domains and forwards everything else upstream. Load a real blocklist, test domains the way the firmware would, then export a compact hash table the firmware can search in PSRAM.</p>
+        </header>
+
+        <div class="tool-flow" aria-hidden="true">
+          <span>📱 Device</span><span class="flow-arrow">DNS query →</span><span class="flow-chip">ESP32-S3</span>
+          <span class="flow-arrow">blocked → 0.0.0.0</span><span class="flow-arrow">allowed → 1.1.1.1</span>
+        </div>
+
+        <div class="tool-grid">
+          <div class="tool-card">
+            <h3 data-i18n="dns_step1">1 · Blocklist</h3>
+            <div class="tool-row">
+              <button class="tool-btn" id="dns-load-adguard" type="button" data-i18n="dns_load_adguard">Load AdGuard DNS filter</button>
+              <button class="tool-btn ghost" id="dns-load-sample" type="button" data-i18n="dns_load_sample">Small sample</button>
+              <label class="tool-btn ghost file-btn"><span data-i18n="dns_load_file">Open .txt / hosts</span><input type="file" id="dns-file" accept=".txt,.hosts,text/plain" /></label>
+            </div>
+            <p class="tool-status" id="dns-status" data-i18n="dns_status_empty">No list loaded.</p>
+            <dl class="stat-grid" id="dns-stats"></dl>
+          </div>
+
+          <div class="tool-card">
+            <h3 data-i18n="dns_step2">2 · Test domains</h3>
+            <textarea id="dns-query" rows="6" spellcheck="false">doubleclick.net
+pagead2.googlesyndication.com
+www.google-analytics.com
+connect.facebook.net
+vnexpress.net
+github.com</textarea>
+            <div class="tool-row">
+              <button class="tool-btn" id="dns-test" type="button" data-i18n="dns_test">Resolve</button>
+              <button class="tool-btn ghost" id="dns-browse" type="button" data-i18n="dns_browse">Simulate a news page load</button>
+            </div>
+            <p class="tool-status" id="dns-summary"></p>
+          </div>
+        </div>
+
+        <div class="tool-card">
+          <div class="table-wrap">
+            <table class="tool-table" id="dns-results">
+              <thead><tr><th data-i18n="col_domain">Domain</th><th data-i18n="col_verdict">Answer</th><th data-i18n="col_rule">Matched rule</th><th>FNV-1a</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tool-card">
+          <h3 data-i18n="dns_step3">3 · Firmware export</h3>
+          <p class="tool-note" data-i18n="dns_export_note">Exact-domain rules become a sorted array of 32-bit FNV-1a hashes (header "DNSB", version, count, little-endian). The firmware hashes the queried name and each parent domain, then binary-searches the array. Wildcard and regex rules are left out because they do not fit this table.</p>
+          <div class="tool-row">
+            <button class="tool-btn" id="dns-export-bin" type="button" disabled data-i18n="dns_export_bin">Download blocklist.bin</button>
+            <button class="tool-btn ghost" id="dns-export-h" type="button" data-i18n="dns_export_c">Copy C lookup code</button>
+          </div>
+          <pre class="code-block" id="dns-code"></pre>
+        </div>
+      </section>
+
+      <!-- ================= S-RECORD INSPECTOR ================= -->
+      <section class="tool-panel" id="tool-srec" role="tabpanel" hidden>
+        <header class="tool-head">
+          <h2 data-i18n="srec_title">S-Record Inspector &amp; Bootloader Replay</h2>
+          <p data-i18n="srec_lead">Checks a Motorola S-record image the way my S32K144 UART bootloader does: record length, hex, checksum per line, address ranges and the vector table the bootloader jumps through (initial MSP and Reset_Handler).</p>
+        </header>
+        <div class="tool-grid">
+          <div class="tool-card">
+            <div class="tool-row">
+              <label class="tool-btn file-btn"><span data-i18n="srec_open">Open .srec / .s19 / .mot</span><input type="file" id="srec-file" accept=".srec,.s19,.s28,.s37,.mot,.txt" /></label>
+              <button class="tool-btn ghost" id="srec-sample" type="button" data-i18n="srec_sample">Load sample</button>
+              <button class="tool-btn ghost" id="srec-run" type="button" data-i18n="srec_run">Check</button>
+            </div>
+            <textarea id="srec-input" rows="10" spellcheck="false" placeholder="S0..."></textarea>
+            <div class="tool-row compact">
+              <label><span data-i18n="srec_flash_base">Flash base</span> <input id="srec-base" value="0x00000000" size="12" /></label>
+              <label><span data-i18n="srec_flash_size">Flash size</span> <input id="srec-size" value="0x00080000" size="12" /></label>
+              <label><span data-i18n="srec_app_base">App start</span> <input id="srec-app" value="auto" size="12" /></label>
+            </div>
+          </div>
+          <div class="tool-card">
+            <h3 data-i18n="srec_summary">Summary</h3>
+            <dl class="stat-grid" id="srec-stats"></dl>
+            <div class="mem-map" id="srec-map" aria-label="Memory map"></div>
+            <ul class="seg-list" id="srec-segs"></ul>
+          </div>
+        </div>
+        <div class="tool-card">
+          <h3 data-i18n="srec_replay">Bootloader replay (ACK / NACK per line)</h3>
+          <div class="table-wrap tall">
+            <table class="tool-table mono" id="srec-table">
+              <thead><tr><th>#</th><th data-i18n="col_type">Type</th><th data-i18n="col_addr">Address</th><th data-i18n="col_len">Data</th><th data-i18n="col_reply">Reply</th><th data-i18n="col_note">Note</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= WEB SERIAL CONSOLE ================= -->
+      <section class="tool-panel" id="tool-serial" role="tabpanel" hidden>
+        <header class="tool-head">
+          <h2 data-i18n="serial_title">Web Serial Console</h2>
+          <p data-i18n="serial_lead">A UART terminal in the browser for ESP32, S32K144 or any USB-serial adapter: text or hex view, line endings, DTR/RTS reset and file streaming line by line.</p>
+        </header>
+        <p class="tool-warning" id="serial-unsupported" hidden data-i18n="serial_unsupported">Web Serial is not available here. Use Chrome or Edge on a desktop, over HTTPS or localhost.</p>
+        <div class="tool-card">
+          <div class="tool-row compact">
+            <label><span data-i18n="serial_baud">Baud</span>
+              <select id="serial-baud">
+                <option>9600</option><option>19200</option><option>38400</option><option>57600</option>
+                <option selected>115200</option><option>230400</option><option>460800</option><option>921600</option>
+              </select>
+            </label>
+            <button class="tool-btn" id="serial-connect" type="button" data-i18n="serial_connect">Connect</button>
+            <button class="tool-btn ghost" id="serial-reset" type="button" disabled data-i18n="serial_reset">Reset (RTS)</button>
+            <label class="check"><input type="checkbox" id="serial-hex" /> <span data-i18n="serial_hexview">Hex view</span></label>
+            <label class="check"><input type="checkbox" id="serial-ts" checked /> <span data-i18n="serial_ts">Timestamps</span></label>
+            <button class="tool-btn ghost" id="serial-clear" type="button" data-i18n="serial_clear">Clear</button>
+            <button class="tool-btn ghost" id="serial-save" type="button" data-i18n="serial_save">Save log</button>
+          </div>
+          <pre class="term" id="serial-out" aria-live="polite"></pre>
+          <div class="tool-row compact">
+            <input id="serial-input" class="grow" placeholder="AT / help / 55 AA 01 (hex)" />
+            <select id="serial-eol" aria-label="Line ending">
+              <option value="">No EOL</option><option value="\n" selected>LF</option><option value="\r">CR</option><option value="\r\n">CRLF</option>
+            </select>
+            <label class="check"><input type="checkbox" id="serial-sendhex" /> <span data-i18n="serial_sendhex">Send as hex</span></label>
+            <button class="tool-btn" id="serial-send" type="button" disabled data-i18n="serial_send">Send</button>
+          </div>
+          <div class="tool-row compact">
+            <label class="tool-btn ghost file-btn"><span data-i18n="serial_stream">Stream file line by line</span><input type="file" id="serial-file" /></label>
+            <label><span data-i18n="serial_delay">Delay per line (ms)</span> <input id="serial-delay" type="number" value="20" min="0" max="2000" /></label>
+            <span class="tool-status" id="serial-status"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BLE GATT EXPLORER ================= -->
+      <section class="tool-panel" id="tool-ble" role="tabpanel" hidden>
+        <header class="tool-head">
+          <h2 data-i18n="ble_title">BLE GATT Explorer</h2>
+          <p data-i18n="ble_lead">The first step of the e-ink clock reverse-engineering work, in a browser: connect to a Bluetooth LE device, list its services and characteristics, read values, write hex commands and log notifications.</p>
+        </header>
+        <p class="tool-warning" id="ble-unsupported" hidden data-i18n="ble_unsupported">Web Bluetooth is not available here. Use Chrome or Edge (desktop or Android), over HTTPS or localhost.</p>
+        <div class="tool-card">
+          <div class="tool-row compact">
+            <input id="ble-services" class="grow" placeholder="Extra service UUIDs, comma separated (e.g. 0000fee0-0000-1000-8000-00805f9b34fb)" />
+            <input id="ble-prefix" size="14" placeholder="Name prefix" />
+            <button class="tool-btn" id="ble-scan" type="button" data-i18n="ble_scan">Scan &amp; connect</button>
+            <button class="tool-btn ghost" id="ble-disconnect" type="button" disabled data-i18n="ble_disconnect">Disconnect</button>
+          </div>
+          <p class="tool-note" data-i18n="ble_note">Browsers only expose services you list before connecting. Standard services are included; add the vendor UUIDs you found in the app or firmware.</p>
+          <p class="tool-status" id="ble-status"></p>
+        </div>
+        <div class="tool-grid">
+          <div class="tool-card">
+            <h3 data-i18n="ble_tree">Services</h3>
+            <div id="ble-tree" class="ble-tree"></div>
+          </div>
+          <div class="tool-card">
+            <h3 data-i18n="ble_log">Log</h3>
+            <pre class="term short" id="ble-log"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p class="footer-copy" data-i18n="footer_copy">© 2026 Nguyen Phan Duy Dang. All rights reserved.</p>
+    </footer>
+
+    <script>window.__TOOLS_BACK__ = "index.html";</script>
+    <script src="CV_master_js/i18n.js"></script>
+    <script src="CV_master_js/tools.js"></script>
+  </body>
+</html>

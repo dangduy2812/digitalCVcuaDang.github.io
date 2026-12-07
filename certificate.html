@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Xem bằng cấp & chứng chỉ</title>
+  <link rel="stylesheet" href="CV_master_css/main.css" />
+  <script>const savedTheme = localStorage.getItem('cv-theme'); if (savedTheme) document.documentElement.dataset.theme = savedTheme;</script>
+</head>
+<body class="document-viewer">
+  <header class="document-toolbar">
+    <a id="document-back" href="index.html">← CV</a>
+    <span id="document-counter" aria-live="polite"></span>
+    <div class="document-actions"><a id="document-download" hidden download>Tải chứng chỉ</a><button id="document-zoom" type="button" aria-pressed="false">Phóng to</button></div>
+  </header>
+  <main class="document-main">
+    <div class="document-heading"><p id="document-kind"></p><h1 id="document-title">Đang mở tài liệu…</h1><p id="document-description"></p></div>
+    <div id="document-pages" aria-live="polite"></div>
+  </main>
+  <script src="CV_master_js/cv-paths.js"></script>
+  <script src="CV_master_js/certificate.js"></script>
+</body>
+</html>
