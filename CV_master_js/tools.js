@@ -429,7 +429,7 @@ function renderDnsStats() {
   ]);
 }
 
-function runDnsTest() {
+function runDnsTest(celebrate) {
   const tbody = $("dns-results").querySelector("tbody");
   if (!dns.block) {
     $("dns-summary").textContent = t("dns_need_list");
@@ -450,6 +450,7 @@ function runDnsTest() {
   $("dns-summary").textContent = names.length
     ? fmt("dns_summary", { blocked, total: names.length, pct: Math.round((blocked / names.length) * 100) })
     : "";
+  if (celebrate === true && typeof LabFx !== "undefined") LabFx.dnsResult(blocked);
 }
 
 function buildBlocklistBin() {
@@ -542,10 +543,10 @@ function initDns() {
     loadList(await f.text(), f.name, started);
     e.target.value = "";
   });
-  $("dns-test").addEventListener("click", runDnsTest);
+  $("dns-test").addEventListener("click", () => runDnsTest(true));
   $("dns-browse").addEventListener("click", () => {
     $("dns-query").value = NEWS_PAGE.join("\n");
-    runDnsTest();
+    runDnsTest(true);
   });
   $("dns-export-bin").addEventListener("click", () => download("blocklist.bin", buildBlocklistBin(), "application/octet-stream"));
   $("dns-export-h").addEventListener("click", async () => {
@@ -682,7 +683,7 @@ function parseSrec(text, flashBase, flashSize, appOpt) {
   };
 }
 
-function renderSrec() {
+function renderSrec(celebrate) {
   const text = $("srec-input").value;
   if (!text.trim()) return;
   const flashBase = parseNumber($("srec-base").value, 0);
@@ -735,20 +736,21 @@ function renderSrec() {
     .join("");
   $("srec-table").querySelector("tbody").innerHTML =
     body + (hiddenOk ? `<tr><td colspan="6"><small>${fmt("n_more", { n: nf(hiddenOk) })}</small></td></tr>` : "");
+  if (typeof LabFx !== "undefined") LabFx.srecResult(r.rows.filter((x) => x.ok).length, r.rows.filter((x) => !x.ok).length, celebrate === true);
 }
 
 function initSrec() {
   $("srec-sample").addEventListener("click", () => {
     $("srec-input").value = sampleSrec();
     $("srec-app").value = "0x00008000";
-    renderSrec();
+    renderSrec(true);
     const note = document.createElement("p");
     note.className = "tool-note";
     note.textContent = t("srec_sample_note");
     $("srec-segs").after(note);
     setTimeout(() => note.remove(), 6000);
   });
-  $("srec-run").addEventListener("click", renderSrec);
+  $("srec-run").addEventListener("click", () => renderSrec(true));
   $("srec-file").addEventListener("change", async (e) => {
     const f = e.target.files[0];
     if (!f) return;
@@ -1087,6 +1089,7 @@ const TOOLS = ["dns", "srec", "serial", "ble"];
 
 function showTool(id) {
   if (!TOOLS.includes(id)) id = "dns";
+  document.body.dataset.tool = id;
   TOOLS.forEach((k) => {
     $("tool-" + k).hidden = k !== id;
   });
