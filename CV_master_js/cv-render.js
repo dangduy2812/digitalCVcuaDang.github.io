@@ -381,7 +381,7 @@ function renderCV(data, repoFolder) {
     const tiles = tl.items
       .map(
         (x) => `
-        <li><a class="diy-item" href="${esc(`${page}?cv=${encodeURIComponent(data.id)}#${encodeURIComponent(x.id)}`)}">
+        <li><a class="diy-item" href="${esc(`${page}?cv=${encodeURIComponent(data.id)}${window.__CV_BUILD__ ? `&v=${encodeURIComponent(window.__CV_BUILD__)}` : ""}#${encodeURIComponent(x.id)}`)}">
           <span class="tool-tile-badge">${esc(x.badge || "")}</span>
           <span class="diy-name">${L(x.name)}</span>
           <span class="diy-desc">${L(x.desc)}</span>
