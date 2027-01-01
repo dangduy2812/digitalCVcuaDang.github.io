@@ -795,6 +795,30 @@
       },
       "items": [
         {
+          "id": "huh-robot",
+          "name": "Huh? Desk Robot (Arduino UNO R4 WiFi)",
+          "desc": {
+            "en": "Tiny desk robot that shows when a voice assistant did not understand: LED-matrix faces for five states (listening, thinking, speaking, huh?, link lost), an SG90 flag arm and a confirm button, driven by a laptop over USB serial. Single 5 V supply with a star ground; includes a browser simulator of the firmware.",
+            "vi": "Robot để bàn báo khi trợ lý giọng nói chưa hiểu: mặt LED ma trận cho 5 trạng thái (nghe, xử lý, nói, chưa hiểu, mất kết nối), cần cờ SG90 và nút xác nhận, laptop điều khiển qua USB serial. Một nguồn 5 V nối sao; có trang mô phỏng firmware trên trình duyệt."
+          },
+          "tech": "Arduino UNO R4 WiFi, C++, State machine, Servo PWM, LED matrix, Wokwi",
+          "tags": [
+            "2027",
+            "Personal"
+          ],
+          "imageSlot": {
+            "title": {
+              "en": "Huh? robot",
+              "vi": "Robot Huh?"
+            },
+            "kind": {
+              "en": "Simulator screenshot",
+              "vi": "Ảnh mô phỏng"
+            }
+          },
+          "demo": "CV_Embedded_demos/huh/index.html"
+        },
+        {
           "id": "eink-ble",
           "name": "BLE E-ink Desk Display (Reverse Engineering)",
           "desc": {

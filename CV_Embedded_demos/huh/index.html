@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huh? robot simulator</title>
+<meta name="claude:search" content="An interactive simulator of a small desk robot built on an Arduino UNO R4 WiFi. Pick a state or press the robot's button to watch its LED-matrix face and servo flag arm react, with live pin readings like a logic probe. Includes the full Arduino sketch the simulation runs, with a copy button. Similar to a Wokwi-style hardware simulation or a maker project demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1416);--ink:light-dark(#10222a,#e6f1f2);--teal:#0f6e7a;--tealDeep:#0a4f58;--pink:#ff5fa2;--soft:light-dark(#eef6f7,#13242a);--line:light-dark(#d4e3e6,#24393f);--muted:light-dark(#4a5f66,#9db3b8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1,h2{font-family:Fredoka,Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:28px;margin-bottom:12px}
+.hero{background:var(--teal);color:#fff;padding:28px 16px 36px}
+.wrap{max-width:1240px;margin:0 auto}
+.hero p{margin:8px 0 0;max-width:62ch;color:#d7f1f3}
+.stage{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;margin-top:24px;align-items:start}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
+.robot{background:var(--tealDeep);border-radius:18px;padding:12px}
+.robot svg{display:block;width:100%;height:auto}
+.panel{background:#fff;color:#10222a;border-radius:18px;padding:18px}
+.moods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.moods button,.btn{min-height:44px;border:2px solid var(--teal);background:#fff;color:var(--teal);border-radius:12px;font:600 16px Inter,sans-serif;cursor:pointer;padding:8px 12px}
+.moods button.on{background:var(--teal);color:#fff}
+button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.big{margin-top:12px;width:100%;background:var(--pink);border-color:var(--pink);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:14px}
+.probe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
+.probe div{background:#eef6f7;border-radius:10px;padding:8px 10px}
+.probe b{display:block;font:600 20px "JetBrains Mono",monospace;color:#0a4f58}
+.probe span{font-size:13px;color:#4a5f66}
+.bar{height:8px;background:#d4e3e6;border-radius:4px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pink);width:0}
+.log{margin-top:12px;background:#10222a;color:#bff3e2;font:13px/1.5 "JetBrains Mono",monospace;border-radius:10px;padding:8px 10px;height:110px;overflow:auto}
+section{padding:36px 16px;border-top:1px solid var(--line)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.card{background:var(--soft);border-radius:14px;padding:16px}
+.card h3{margin:0 0 6px;font-size:17px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+pre{background:#0d1b20;color:#d9ecef;border-radius:12px;padding:14px;font:13px/1.5 "JetBrains Mono",monospace;max-height:520px}
+.note{font-size:14px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <h1>Huh? raises its flag instead of guessing</h1>
+  <p>A live simulation of a tiny desk robot on the Arduino UNO R4 WiFi. It runs the same state machine, timings and pin logic as the sketch below: 12x8 LED matrix face, SG90 flag arm on D9, confirmation button on D2. The laptop listens, thinks and speaks; the robot shows it.</p>
+  <div class="stage">
+    <div class="robot">
+      <svg id="bot" viewBox="0 0 520 420" role="img" aria-label="Huh? robot: UNO R4 WiFi board with LED face and a servo flag arm">
+        <rect x="0" y="0" width="520" height="420" fill="none"/>
+        <rect x="70" y="360" width="300" height="34" rx="6" fill="#c9a877"/>
+        <text x="220" y="382" text-anchor="middle" font-size="13" fill="#5a4320" font-family="Inter">cardboard stand</text>
+        <rect x="90" y="60" width="260" height="300" rx="16" fill="#0f8a99" stroke="#07424a" stroke-width="4"/>
+        <text x="220" y="92" text-anchor="middle" font-size="16" fill="#e6fbff" font-family="Inter" font-weight="600">UNO R4 WiFi</text>
+        <rect x="118" y="110" width="204" height="140" rx="8" fill="#08171b"/>
+        <g id="leds"></g>
+        <text x="220" y="272" text-anchor="middle" font-size="12" fill="#cdeff3" font-family="Inter">12x8 LED matrix</text>
+        <g id="btnG" style="cursor:pointer" tabindex="0" role="button" aria-label="Press the robot's button (D2)">
+          <rect x="130" y="292" width="70" height="46" rx="8" fill="#2d3b40"/>
+          <circle id="btnCap" cx="165" cy="315" r="15" fill="#e63946"/>
+          <text x="165" y="352" text-anchor="middle" font-size="11" fill="#e6fbff" font-family="Inter">button D2</text>
+        </g>
+        <g>
+          <rect x="232" y="294" width="82" height="42" rx="8" fill="#2d3b40"/>
+          <circle id="wifi" cx="273" cy="315" r="9" fill="#555"/>
+          <text x="273" y="352" text-anchor="middle" font-size="11" fill="#e6fbff" font-family="Inter">laptop link</text>
+        </g>
+        <rect x="350" y="200" width="66" height="40" rx="6" fill="#1f5fbf"/>
+        <text x="383" y="255" text-anchor="middle" font-size="11" fill="#e6fbff" font-family="Inter">SG90 on D9</text>
+        <g id="arm" transform="rotate(0 383 220)">
+          <rect x="379" y="84" width="8" height="140" rx="3" fill="#d8b07a"/>
+          <path d="M387 86 L455 104 L387 126 Z" fill="#ff5fa2"/>
+        </g>
+        <circle cx="383" cy="220" r="8" fill="#fff"/>
+      </svg>
+    </div>
+    <div class="panel">
+      <div class="moods" id="moods"></div>
+      <button class="btn big" id="press">Press button (D2)</button>
+      <div class="row"><button class="btn" id="ping">Send ping (p)</button><button class="btn" id="auto" aria-pressed="false">Laptop heartbeat off</button><span class="note">Keys: l t s h p</span></div>
+      <div class="probe">
+        <div><span>State</span><b id="pMood">LISTENING</b></div>
+        <div><span>Servo D9 (Servo.write)</span><b id="pDeg">20°</b></div>
+        <div><span>Pulse width (544–2400 µs)</span><b id="pUs">750 µs</b></div>
+        <div><span>D2 level (INPUT_PULLUP)</span><b id="pBtn">HIGH</b></div>
+        <div><span>Link (timeout 5 s)</span><b id="pLink">not started</b></div>
+        <div><span>Time until auto change</span><b id="pTo">—</b><div class="bar"><i id="pBar"></i></div></div>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+    </div>
+  </div>
+</div></header>
+
+<section><div class="wrap">
+  <h2>How the simulation stays true to the hardware</h2>
+  <div class="grid3">
+    <div class="card"><h3>Same tables</h3>Faces, arm keyframes and timeouts are copied one to one from the sketch, so the page and the board show the same thing at the same millisecond.</div>
+    <div class="card"><h3>Same loop, same clock</h3>The page steps a simulated millis() one millisecond at a time and runs a line-by-line port of loop(): a 20 ms tick, the mood timeouts, and the face, arm and sound updates.</div>
+    <div class="card"><h3>Servo like a real SG90</h3>Angles go through Servo.write() limits (0–180°, 544–2400 µs pulse) with a 300°/s slew limit, under the SG90's roughly 600°/s at 4.8 V, so the arm moves smoothly and never jumps.</div>
+    <div class="card"><h3>A button that bounces</h3>D2 has an external 10 kΩ pull-up, 1 kΩ and 100 nF. Each press here adds a few milliseconds of contact bounce, and the sketch's 30 ms debounce turns it into one event.</div>
+    <div class="card"><h3>Laptop link</h3>After the first ping, 5 s without any message from the laptop sends Huh? to Link lost with the arm parked. Turn the heartbeat on or off to try it.</div>
+    <div class="card"><h3>Checked twice</h3>The sketch was run for 40 simulated seconds with g++ and matched this page's trace exactly, and it ran in the Wokwi simulator on an Arduino Uno with MAX7219 modules standing in for the R4's matrix.</div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>The five states</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>State</th><th>Face</th><th>Flag arm</th><th>Leaves when</th></tr></thead>
+    <tbody id="moodRows"></tbody>
+  </table></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Arduino sketch (UNO R4 WiFi)</h2>
+  <p class="note">One file. Open huh.ino in Arduino IDE 2, pick Arduino UNO R4 WiFi and upload; Arduino_LED_Matrix and WiFiS3 come with the board package, Servo from the Library Manager. On a classic Uno it drives two MAX7219 modules instead (DIN D11, CLK D13, CS D10).</p>
+  <div class="tabs"><button class="btn" id="copy">Copy</button></div>
+  <pre><code id="code"></code></pre>
+  <p class="note" id="copyMsg"></p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Wiring</h2>
+  <table>
+    <thead><tr><th>Part</th><th>Pin</th></tr></thead>
+    <tbody>
+      <tr><td>SG90 signal</td><td>D9 through 220 Ω</td></tr>
+      <tr><td>SG90 power</td><td>5 V / 3 A adapter via star terminal, 470 µF + 100 nF at the servo (not the UNO 5 V pin)</td></tr>
+      <tr><td>Button</td><td>D2: 10 kΩ pull-up to 5 V, 1 kΩ to the switch, 100 nF to GND</td></tr>
+      <tr><td>Voice</td><td>Laptop USB DAC → 10 kΩ pot → PAM8403 → 4 Ω speaker (floating)</td></tr>
+      <tr><td>Face</td><td>Built-in 12x8 LED matrix</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Part of the Hackster "Emotion in Motion" contest entry "Huh?". Built by Nguyễn Phan Duy Đăng.</p>
+</div></section>
+
+<script id="srcIno" type="text/plain">/*
+  Huh? v2 - a tiny desk robot that raises its flag instead of guessing
+  Matches the single 5 V / 3 A supply design (schematic sheets 1 and 2).
+
+  Target boards
+    - Arduino UNO R4 WiFi (the real robot): face on the built-in 12x8 LED matrix.
+    - Arduino Uno + 2 chained MAX7219 8x8 modules (Wokwi stand-in): same logic,
+      face drawn on columns 0..11 of the 8x16 display.
+
+  Wiring (both boards)
+    D9  -> 220 ohm -> servo SIG. Servo 5 V and GND from the star point (NOT the Arduino 5 V pin).
+    D2  -> button input with external 10k pull-up to 5 V, 1k to the switch, 100 nF to GND
+           (pressed = LOW). Software debounce 30 ms on top of the RC filter.
+    GND -> star GND (common ground with the servo supply).
+    Wokwi stand-in only: MAX7219 DIN -> D11, CLK -> D13, CS -> D10.
+
+  Audio is NOT on the Arduino: the laptop speaks through a USB DAC + PAM8403.
+  The laptop tells the robot what to show, one letter per command:
+    l = LISTENING   t = THINKING   s = SPEAKING (clear answer)   h = HUH (not understood)
+    p = ping (link heartbeat; after the first ping, 5 s of silence -> LINK_LOST)
+  UNO R4 WiFi: letters come over Serial (115200) or, with ENABLE_WIFI 1, UDP port 4210.
+  Wokwi stand-in: type the letters in the Serial Monitor.
+
+  Button D2 = confirmation: in HUH it answers "yes, I'll repeat" and returns to LISTENING;
+  in SPEAKING it skips to LISTENING.
+*/
+
+#if defined(ARDUINO_ARCH_RENESAS)
+  #define HUH_R4 1
+  #include <Arduino_LED_Matrix.h>
+#else
+  #define HUH_R4 0
+#endif
+#include <Servo.h>
+
+#define ENABLE_WIFI 0   // R4 only: 1 = also accept commands over UDP
+
+#if HUH_R4 && ENABLE_WIFI
+  #include <WiFiS3.h>
+  #include <WiFiUdp.h>
+  const char SECRET_SSID[] = "your-wifi";
+  const char SECRET_PASS[] = "your-password";
+  const unsigned int UDP_PORT = 4210;
+  WiFiUDP udp;
+#endif
+
+// ---------------- pins and timing ----------------
+const uint8_t SERVO_PIN = 9;
+const uint8_t BUTTON_PIN = 2;
+const uint8_t MAX_DIN = 11, MAX_CLK = 13, MAX_CS = 10;   // stand-in only
+const uint16_t SERVO_MIN_US = 544, SERVO_MAX_US = 2400;
+const uint16_t TICK_MS = 20;
+const uint16_t SERVO_MAX_DEG_PER_SEC = 300;   // slew limit, below SG90's ~600 deg/s
+const uint8_t SERVO_REST_DEG = 20;
+const uint16_t DEBOUNCE_MS = 30;
+const uint16_t LINK_TIMEOUT_MS = 5000;
+
+// ---------------- faces (8 rows x 12 columns) ----------------
+enum Face : uint8_t { F_LISTEN0, F_LISTEN1, F_THINK0, F_THINK1, F_THINK2, F_THINK3,
+                      F_SPEAK0, F_SPEAK1, F_HUH, F_LOST, F_COUNT };
+const uint16_t FACES[F_COUNT][8] = {
+  // each row: bit 11 = leftmost column ... bit 0 = rightmost
+  {0b000000000000,0b001100001100,0b001100001100,0b000000000000,0b000000000000,0b000111100000,0b000000000000,0b000000000000}, // listen0
+  {0b000000000000,0b001100001100,0b001100001100,0b000000000000,0b100000000001,0b000111100000,0b100000000001,0b000000000000}, // listen1 (ear waves)
+  {0b000000000000,0b011100001110,0b010100001010,0b011100001110,0b000000000000,0b000000000000,0b000011110000,0b000000000000}, // think0
+  {0b000000000000,0b011000001100,0b010100001010,0b011100001110,0b000000000000,0b000000000000,0b000011110000,0b000000000000}, // think1
+  {0b000000000000,0b011000001100,0b010000001000,0b011000001100,0b000000000000,0b000000000000,0b000011110000,0b000000000000}, // think2
+  {0b000000000000,0b011100001110,0b010000001000,0b011000001100,0b000000000000,0b000000000000,0b000011110000,0b000000000000}, // think3
+  {0b000000000000,0b001100001100,0b001100001100,0b000000000000,0b010000000010,0b001000000100,0b000111111000,0b000000000000}, // speak0 smile
+  {0b000000000000,0b001100001100,0b001100001100,0b000000000000,0b010000000010,0b001111111100,0b000111111000,0b000011110000}, // speak1 open
+  {0b000011110000,0b000100001000,0b000000001000,0b000000010000,0b000000100000,0b000000100000,0b000000000000,0b000000100000}, // huh "?"
+  {0b000000000000,0b010100000101,0b001000000010,0b010100000101,0b000000000000,0b000111111000,0b001000000100,0b000000000000}  // link lost (x eyes, frown)
+};
+
+// ---------------- moods ----------------
+enum Mood : uint8_t { LISTENING, THINKING, SPEAKING, HUH, LINK_LOST, MOOD_COUNT };
+struct MoodDef {
+  const char *name;
+  uint8_t face[4]; uint8_t faceN; uint16_t faceMs;
+  uint8_t arm[4];  uint8_t armN;  bool armLoop; uint16_t armHoldMs;
+  uint16_t timeoutMs; int8_t next;
+};
+const MoodDef MOODS[MOOD_COUNT] = {
+  {"LISTENING", {F_LISTEN0, F_LISTEN1}, 2, 600,                  {20},          1, false, 0,   0,    -1},
+  {"THINKING",  {F_THINK0, F_THINK1, F_THINK2, F_THINK3}, 4, 150, {30, 45},      2, true,  250, 8000, HUH},
+  {"SPEAKING",  {F_SPEAK0, F_SPEAK1}, 2, 180,                    {20},          1, false, 0,   6000, LISTENING},
+  {"HUH",       {F_HUH}, 1, 1000,                                {150, 135, 150}, 3, false, 200, 10000, LISTENING},
+  {"LINK_LOST", {F_LOST}, 1, 1000,                               {20},          1, false, 0,   0,    -1}
+};
+
+// ---------------- display ----------------
+#if HUH_R4
+ArduinoLEDMatrix matrix;
+uint8_t frame[8][12];
+void displayBegin() { matrix.begin(); }
+void showFace(uint8_t f) {
+  for (uint8_t r = 0; r < 8; r++)
+    for (uint8_t c = 0; c < 12; c++) frame[r][c] = (FACES[f][r] >> (11 - c)) & 1;
+  matrix.renderBitmap(frame, 8, 12);
+}
+#else
+// Two chained MAX7219 8x8 modules = 8 rows x 16 columns; the face uses columns 0..11.
+void maxSend(uint8_t addr, uint8_t d1, uint8_t d0) {  // d1 = far module, d0 = near module
+  digitalWrite(MAX_CS, LOW);
+  shiftOut(MAX_DIN, MAX_CLK, MSBFIRST, addr); shiftOut(MAX_DIN, MAX_CLK, MSBFIRST, d1);
+  shiftOut(MAX_DIN, MAX_CLK, MSBFIRST, addr); shiftOut(MAX_DIN, MAX_CLK, MSBFIRST, d0);
+  digitalWrite(MAX_CS, HIGH);
+}
+void displayBegin() {
+  pinMode(MAX_DIN, OUTPUT); pinMode(MAX_CLK, OUTPUT); pinMode(MAX_CS, OUTPUT);
+  digitalWrite(MAX_CS, HIGH);
+  maxSend(0x0F, 0, 0);   // display test off
+  maxSend(0x09, 0, 0);   // no decode
+  maxSend(0x0B, 7, 7);   // scan all 8 rows
+  maxSend(0x0A, 4, 4);   // brightness
+  maxSend(0x0C, 1, 1);   // normal operation
+}
+void showFace(uint8_t f) {
+  for (uint8_t r = 0; r < 8; r++) {
+    uint16_t row16 = (uint16_t)FACES[f][r] << 4;          // 12 columns into the left 12 of 16
+    maxSend(r + 1, (uint8_t)(row16 >> 8), (uint8_t)(row16 & 0xFF));   // far (left) module = columns 0..7
+  }
+}
+#endif
+
+// ---------------- state ----------------
+Servo arm;
+Mood mood = LISTENING;
+unsigned long moodStartMs = 0, faceStepMs = 0, armHoldStartMs = 0, lastTickMs = 0;
+unsigned long lastLinkMs = 0;
+bool linkSeen = false;
+uint8_t faceStep = 0, armStep = 0;
+bool armHolding = false;
+float armDeg = SERVO_REST_DEG;
+int btnRaw = HIGH, btnStable = HIGH;
+unsigned long btnChangeMs = 0;
+
+void enterMood(Mood m, unsigned long now) {
+  mood = m; moodStartMs = now;
+  faceStep = 0; faceStepMs = now;
+  armStep = 0; armHolding = false;
+  showFace(MOODS[m].face[0]);
+  Serial.print(F("mood: ")); Serial.println(MOODS[m].name);
+}
+
+void updateFace(const MoodDef &d, unsigned long now) {
+  if (d.faceN > 1 && now - faceStepMs >= d.faceMs) {
+    faceStepMs = now; faceStep = (faceStep + 1) % d.faceN; showFace(d.face[faceStep]);
+  }
+}
+
+void updateArm(const MoodDef &d, unsigned long now) {
+  if (armStep < d.armN) {
+    float target = d.arm[armStep];
+    float maxStep = SERVO_MAX_DEG_PER_SEC * (TICK_MS / 1000.0f);
+    float diff = target - armDeg;
+    if (fabs(diff) > maxStep) { armDeg += (diff > 0 ? maxStep : -maxStep); armHolding = false; }
+    else {
+      armDeg = target;
+      if (!armHolding) { armHolding = true; armHoldStartMs = now; }
+      else if (now - armHoldStartMs >= d.armHoldMs) {
+        armHolding = false; armStep++;
+        if (armStep >= d.armN && d.armLoop) armStep = 0;
+      }
+    }
+  }
+  arm.write((int)(armDeg + 0.5f));
+}
+
+bool buttonPressed(unsigned long now) {
+  int raw = digitalRead(BUTTON_PIN);
+  if (raw != btnRaw) { btnRaw = raw; btnChangeMs = now; }
+  if (now - btnChangeMs >= DEBOUNCE_MS && raw != btnStable) { btnStable = raw; return btnStable == LOW; }
+  return false;
+}
+
+void handleCommand(char c, unsigned long now) {
+  if (c == 'p' || c == 'P') {
+    linkSeen = true; lastLinkMs = now;
+    if (mood == LINK_LOST) enterMood(LISTENING, now);
+    return;
+  }
+  Mood m;
+  switch (c) {
+    case 'l': case 'L': m = LISTENING; break;
+    case 't': case 'T': m = THINKING; break;
+    case 's': case 'S': m = SPEAKING; break;
+    case 'h': case 'H': m = HUH; break;
+    default: return;   // ignore newlines and unknown letters
+  }
+  lastLinkMs = now;
+  enterMood(m, now);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT);   // external 10k pull-up on the board (schematic panel A)
+  displayBegin();
+  arm.attach(SERVO_PIN, SERVO_MIN_US, SERVO_MAX_US);
+  arm.write(SERVO_REST_DEG);
+#if HUH_R4 && ENABLE_WIFI
+  unsigned long t0 = millis();
+  WiFi.begin(SECRET_SSID, SECRET_PASS);
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 10000) delay(250);
+  if (WiFi.status() == WL_CONNECTED) udp.begin(UDP_PORT);
+#endif
+  Serial.println(F("Huh? v2 ready. Commands: l t s h p"));
+  enterMood(LISTENING, millis());
+}
+
+void loop() {
+  unsigned long now = millis();
+  while (Serial.available()) handleCommand((char)Serial.read(), now);
+#if HUH_R4 && ENABLE_WIFI
+  if (WiFi.status() == WL_CONNECTED && udp.parsePacket() > 0) {
+    int c = udp.read();
+    if (c >= 0) handleCommand((char)c, now);
+  }
+#endif
+
+  if (buttonPressed(now) && (mood == HUH || mood == SPEAKING)) enterMood(LISTENING, now);
+
+  if (now - lastTickMs < TICK_MS) return;
+  lastTickMs = now;
+
+  if (linkSeen && mood != LINK_LOST && now - lastLinkMs >= LINK_TIMEOUT_MS) { enterMood(LINK_LOST, now); return; }
+
+  const MoodDef &d = MOODS[mood];
+  if (d.timeoutMs > 0 && d.next >= 0 && now - moodStartMs >= d.timeoutMs) { enterMood((Mood)d.next, now); return; }
+  updateFace(d, now);
+  updateArm(d, now);
+}
+</script>
+<script>
+// Huh? v2 firmware, line-by-line JS port of huh_v2/huh.ino (same tables, 20 ms tick, 30 ms debounce, 5 s link timeout).
+const HUH = {
+  TICK_MS: 20, SERVO_MAX_DEG_PER_SEC: 300, SERVO_REST_DEG: 20, DEBOUNCE_MS: 30, LINK_TIMEOUT_MS: 5000,
+  SERVO_MIN_US: 544, SERVO_MAX_US: 2400,
+  FACES: [
+    [0b000000000000,0b001100001100,0b001100001100,0b000000000000,0b000000000000,0b000111100000,0b000000000000,0b000000000000],
+    [0b000000000000,0b001100001100,0b001100001100,0b000000000000,0b100000000001,0b000111100000,0b100000000001,0b000000000000],
+    [0b000000000000,0b011100001110,0b010100001010,0b011100001110,0b000000000000,0b000000000000,0b000011110000,0b000000000000],
+    [0b000000000000,0b011000001100,0b010100001010,0b011100001110,0b000000000000,0b000000000000,0b000011110000,0b000000000000],
+    [0b000000000000,0b011000001100,0b010000001000,0b011000001100,0b000000000000,0b000000000000,0b000011110000,0b000000000000],
+    [0b000000000000,0b011100001110,0b010000001000,0b011000001100,0b000000000000,0b000000000000,0b000011110000,0b000000000000],
+    [0b000000000000,0b001100001100,0b001100001100,0b000000000000,0b010000000010,0b001000000100,0b000111111000,0b000000000000],
+    [0b000000000000,0b001100001100,0b001100001100,0b000000000000,0b010000000010,0b001111111100,0b000111111000,0b000011110000],
+    [0b000011110000,0b000100001000,0b000000001000,0b000000010000,0b000000100000,0b000000100000,0b000000000000,0b000000100000],
+    [0b000000000000,0b010100000101,0b001000000010,0b010100000101,0b000000000000,0b000111111000,0b001000000100,0b000000000000]
+  ],
+  MOODS: [
+    { name: "LISTENING", face: [0, 1], faceMs: 600, arm: [20], armLoop: false, armHoldMs: 0, timeoutMs: 0, next: -1 },
+    { name: "THINKING", face: [2, 3, 4, 5], faceMs: 150, arm: [30, 45], armLoop: true, armHoldMs: 250, timeoutMs: 8000, next: 3 },
+    { name: "SPEAKING", face: [6, 7], faceMs: 180, arm: [20], armLoop: false, armHoldMs: 0, timeoutMs: 6000, next: 0 },
+    { name: "HUH", face: [8], faceMs: 1000, arm: [150, 135, 150], armLoop: false, armHoldMs: 200, timeoutMs: 10000, next: 0 },
+    { name: "LINK_LOST", face: [9], faceMs: 1000, arm: [20], armLoop: false, armHoldMs: 0, timeoutMs: 0, next: -1 }
+  ]
+};
+function createHuh(io) {
+  const H = HUH, LISTENING = 0, THINKING = 1, SPEAKING = 2, HUHS = 3, LINK_LOST = 4;
+  const S = { mood: 0, moodStartMs: 0, faceStepMs: 0, armHoldStartMs: 0, lastTickMs: 0, lastLinkMs: 0, linkSeen: false,
+    faceStep: 0, armStep: 0, armHolding: false, armDeg: H.SERVO_REST_DEG, btnRaw: 1, btnStable: 1, btnChangeMs: 0, face: 0 };
+  const show = f => { S.face = f; io.face(H.FACES[f]); };
+  function enterMood(m, now) {
+    Object.assign(S, { mood: m, moodStartMs: now, faceStep: 0, faceStepMs: now, armStep: 0, armHolding: false });
+    show(H.MOODS[m].face[0]); io.serial("mood: " + H.MOODS[m].name);
+  }
+  function updateFace(d, now) {
+    if (d.face.length > 1 && now - S.faceStepMs >= d.faceMs) { S.faceStepMs = now; S.faceStep = (S.faceStep + 1) % d.face.length; show(d.face[S.faceStep]); }
+  }
+  function updateArm(d, now) {
+    if (S.armStep < d.arm.length) {
+      const target = d.arm[S.armStep], maxStep = H.SERVO_MAX_DEG_PER_SEC * (H.TICK_MS / 1000), diff = target - S.armDeg;
+      if (Math.abs(diff) > maxStep) { S.armDeg += diff > 0 ? maxStep : -maxStep; S.armHolding = false; }
+      else {
+        S.armDeg = target;
+        if (!S.armHolding) { S.armHolding = true; S.armHoldStartMs = now; }
+        else if (now - S.armHoldStartMs >= d.armHoldMs) { S.armHolding = false; S.armStep++; if (S.armStep >= d.arm.length && d.armLoop) S.armStep = 0; }
+      }
+    }
+    io.servo(Math.floor(S.armDeg + 0.5));
+  }
+  function buttonPressed(now) {
+    const raw = io.readButton();
+    if (raw !== S.btnRaw) { S.btnRaw = raw; S.btnChangeMs = now; }
+    if (now - S.btnChangeMs >= H.DEBOUNCE_MS && raw !== S.btnStable) { S.btnStable = raw; return S.btnStable === 0; }
+    return false;
+  }
+  function handleCommand(c, now) {
+    c = c.toLowerCase();
+    if (c === "p") { S.linkSeen = true; S.lastLinkMs = now; if (S.mood === LINK_LOST) enterMood(LISTENING, now); return; }
+    const m = { l: LISTENING, t: THINKING, s: SPEAKING, h: HUHS }[c];
+    if (m === undefined) return;
+    S.lastLinkMs = now; enterMood(m, now);
+  }
+  function setup(now) { io.servo(H.SERVO_REST_DEG); io.serial("Huh? v2 ready. Commands: l t s h p"); enterMood(LISTENING, now); }
+  function loop(now) {
+    if (buttonPressed(now) && (S.mood === HUHS || S.mood === SPEAKING)) enterMood(LISTENING, now);
+    if (now - S.lastTickMs < H.TICK_MS) return;
+    S.lastTickMs = now;
+    if (S.linkSeen && S.mood !== LINK_LOST && now - S.lastLinkMs >= H.LINK_TIMEOUT_MS) { enterMood(LINK_LOST, now); return; }
+    const d = H.MOODS[S.mood];
+    if (d.timeoutMs > 0 && d.next >= 0 && now - S.moodStartMs >= d.timeoutMs) { enterMood(d.next, now); return; }
+    updateFace(d, now); updateArm(d, now);
+  }
+  return { S, setup, loop, handleCommand };
+}
+if (typeof module !== "undefined") module.exports = { createHuh, HUH };
+
+</script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const leds = $("leds"), cells = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 12; c++) {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    e.setAttribute("x", 124 + c * 16.5); e.setAttribute("y", 116 + r * 16.5);
+    e.setAttribute("width", 13); e.setAttribute("height", 13); e.setAttribute("rx", 3);
+    leds.appendChild(e); cells.push(e);
+  }
+  let pin = 1, pressedAt = -1, releasedAt = -1, simMs = 0, t0 = performance.now(), auto = false, lastAuto = 0;
+  const logEl = $("log");
+  const log = s => { const d = document.createElement("div"); d.textContent = s; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; while (logEl.childNodes.length > 60) logEl.removeChild(logEl.firstChild); };
+  const io = {
+    face(rows) { rows.forEach((row, r) => { for (let c = 0; c < 12; c++) cells[r * 12 + c].setAttribute("fill", (row >> (11 - c)) & 1 ? "#ff4d4d" : "#2a1416"); }); },
+    servo(deg) { $("arm").setAttribute("transform", `rotate(${deg - 90} 383 220)`); $("pDeg").textContent = deg + "°";
+      $("pUs").textContent = Math.round(HUH.SERVO_MIN_US + (HUH.SERVO_MAX_US - HUH.SERVO_MIN_US) * deg / 180) + " µs"; },
+    serial(s) { log(s); },
+    readButton() { return pin; }
+  };
+  const huh = createHuh(io);
+  const names = ["Listening", "Thinking", "Speaking", "Huh?", "Link lost"], keys = "ltsh";
+  $("moods").innerHTML = names.slice(0, 4).map((n, i) => `<button data-k="${keys[i]}" id="m${i}">${n}</button>`).join("");
+  const rowsTxt = [["Eyes, ear waves","Rest","Laptop says thinking"],["Spinning eyes","Small wiggle","Answer, or 8 s with none → Huh?"],["Smile, talking mouth","Rest","Done, button, or 6 s → Listening"],["Question mark","Raised high","Button (confirm) or 10 s → Listening"],["X eyes, frown","Parked at rest","Laptop link returns"]];
+  $("moodRows").innerHTML = names.map((n, i) => `<tr><td>${n}</td>${rowsTxt[i].map(t => `<td>${t}</td>`).join("")}</tr>`).join("");
+  huh.setup(0);
+  const send = k => { huh.handleCommand(k, simMs); log("> " + k); };
+  $("moods").addEventListener("click", e => { const b = e.target.closest("button"); if (b) send(b.dataset.k); });
+  $("ping").addEventListener("click", () => send("p"));
+  $("auto").addEventListener("click", () => { auto = !auto; $("auto").textContent = auto ? "Laptop heartbeat on" : "Laptop heartbeat off"; $("auto").setAttribute("aria-pressed", auto); if (auto) { send("p"); lastAuto = simMs; } });
+  addEventListener("keydown", e => { if (!e.ctrlKey && !e.metaKey && "ltshp".includes(e.key.toLowerCase())) send(e.key.toLowerCase()); });
+  const down = () => { pressedAt = simMs; releasedAt = -1; $("btnCap").setAttribute("r", 12); };
+  const up = () => { if (pressedAt >= 0) releasedAt = simMs; $("btnCap").setAttribute("r", 15); };
+  for (const el of [$("press"), $("btnG")]) {
+    el.addEventListener("pointerdown", e => { e.preventDefault(); down(); });
+    el.addEventListener("pointerup", up); el.addEventListener("pointerleave", up);
+    el.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); down(); } });
+    el.addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") up(); });
+  }
+  const levelAt = ms => {
+    if (pressedAt < 0) return 1;
+    const inB = (edge, t) => t >= edge && t < edge + 6 ? ((t - edge) % 2) : null;
+    if (releasedAt >= 0 && ms >= releasedAt) { const b = inB(releasedAt, ms); return b === null ? 1 : b; }
+    const b = inB(pressedAt, ms); return b === null ? 0 : 1 - b;
+  };
+  function frame(now) {
+    const target = Math.floor(now - t0); let steps = 0;
+    while (simMs < target && steps < 200) { simMs++; if (auto && simMs - lastAuto >= 1000) { lastAuto = simMs; huh.handleCommand("p", simMs); } pin = levelAt(simMs); huh.loop(simMs); steps++; }
+    if (simMs < target) t0 += target - simMs;
+    const S = huh.S, d = HUH.MOODS[S.mood];
+    $("pMood").textContent = d.name; $("pBtn").textContent = pin ? "HIGH" : "LOW";
+    for (let i = 0; i < 4; i++) $("m" + i).classList.toggle("on", i === S.mood);
+    const age = simMs - S.lastLinkMs;
+    $("pLink").textContent = !S.linkSeen ? "not started" : S.mood === 4 ? "lost" : (age / 1000).toFixed(1) + " s ago";
+    $("wifi").setAttribute("fill", !S.linkSeen ? "#555" : S.mood === 4 ? "#e63946" : "#3ddc84");
+    if (d.timeoutMs) { const left = Math.max(0, d.timeoutMs - (simMs - S.moodStartMs)); $("pTo").textContent = (left / 1000).toFixed(1) + " s"; $("pBar").style.width = (100 * left / d.timeoutMs) + "%"; }
+    else { $("pTo").textContent = "—"; $("pBar").style.width = "0"; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  $("code").textContent = $("srcIno").textContent.trim();
+  $("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("srcIno").textContent.trim()); $("copyMsg").textContent = "Copied."; } catch (e) { $("copyMsg").textContent = "Copy was blocked here; select the code and copy it by hand."; } });
+}
+</script>
+</body>
+</html>
